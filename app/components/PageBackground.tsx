@@ -15,7 +15,15 @@ export function setCrtEnabled(enabled: boolean) {
 }
 
 export default function PageBackground() {
-  const [crtOn, setCrtOn] = useState(() => (typeof window !== 'undefined' ? isCrtEnabled() : true));
+  const [crtOn, setCrtOn] = useState(true);
+
+  // Sync from localStorage after mount to avoid SSR hydration mismatch
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setCrtOn(isCrtEnabled());
+    }, 0);
+    return () => clearTimeout(timer);
+  }, []);
 
   useEffect(() => {
     const handleToggle = (e: Event) => {

@@ -39,7 +39,9 @@ jobs:
         run: npm ci
 
       - name: Build Next.js with static export
-        run: npm run build
+        run: |
+          npm run build
+          touch ./out/.nojekyll
         env:
           NEXT_PUBLIC_BASE_PATH: ${{ steps.pages.outputs.base_path || '/tag_website' }}
 
@@ -58,3 +60,5 @@ jobs:
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
+        with:
+          timeout: 1200000

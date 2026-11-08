@@ -32,8 +32,17 @@ export default function Navbar({
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [frame, setFrame] = useState(0);
   const [clickCount, setClickCount] = useState(0);
-  const [sfxOn, setSfxOn] = useState(() => (typeof window !== 'undefined' ? isSoundEnabled() : true));
-  const [crtOn, setCrtOn] = useState(() => (typeof window !== 'undefined' ? isCrtEnabled() : true));
+  const [sfxOn, setSfxOn] = useState(false);
+  const [crtOn, setCrtOn] = useState(false);
+
+  // Sync from localStorage after mount to avoid SSR hydration mismatch
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setSfxOn(isSoundEnabled());
+      setCrtOn(isCrtEnabled());
+    }, 0);
+    return () => clearTimeout(timer);
+  }, []);
   const clickTimeoutRef = useRef<NodeJS.Timeout | null>(null);
 
   const { showToast } = useToast();
@@ -174,6 +183,7 @@ export default function Navbar({
 
               {/* Sound FX Audio Toggle */}
               <button
+                suppressHydrationWarning
                 onClick={toggleSound}
                 className={`flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-mono rounded-lg border transition-all ${
                   sfxOn
@@ -188,6 +198,7 @@ export default function Navbar({
 
               {/* CRT Scanline Toggle */}
               <button
+                suppressHydrationWarning
                 onClick={toggleCrt}
                 className={`flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-mono rounded-lg border transition-all ${
                   crtOn

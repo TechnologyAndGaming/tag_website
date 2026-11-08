@@ -6,7 +6,14 @@ import Link from 'next/link';
 export default function Loading() {
   const [loadingProgress, setLoadingProgress] = useState(0);
   const [frame, setFrame] = useState(0);
-  const [playerId] = useState(() => (typeof window !== 'undefined' ? 'TAG' + Math.floor(Math.random() * 10000).toString().padStart(4, '0') : 'TAG0042'));
+  const [playerId, setPlayerId] = useState('TAG0042');
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setPlayerId('TAG' + Math.floor(Math.random() * 10000).toString().padStart(4, '0'));
+    }, 0);
+    return () => clearTimeout(timer);
+  }, []);
 
   useEffect(() => {
     // Simulate loading progress
