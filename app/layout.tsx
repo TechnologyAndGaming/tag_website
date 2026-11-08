@@ -5,14 +5,7 @@ import "./globals.css";
 import { config } from '@fortawesome/fontawesome-svg-core';
 import '../node_modules/@fortawesome/fontawesome-svg-core/styles.css';
 
-import KonamiCode from './components/KonamiCode';
-import CursorTrail from './components/CursorTrail';
-import ScrollProgress from './components/ScrollProgress';
-import AFKDetector from './components/AFKDetector';
-import BackToTop from './components/BackToTop';
-import CommandPalette from './components/CommandPalette';
-import EasterEggOverlay from './components/EasterEggs';
-import { ToastProvider } from './components/Toast';
+import ClientOverlays from './components/ClientOverlays';
 
 config.autoAddCss = false;
 
@@ -44,11 +37,46 @@ export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   maximumScale: 5,
+  themeColor: "#08080c",
 };
 
 export const metadata: Metadata = {
-  title: 'TAG Club | Technology & Gaming Club VIT',
-  description: 'The premier technology, game development, and esports collective at VIT Vellore.',
+  metadataBase: new URL('https://tagclubvit.github.io/tag_website'),
+  title: {
+    default: 'TAG Club | Technology & Gaming Club VIT',
+    template: '%s | TAG Club VIT',
+  },
+  description: 'The premier technology, game development, and esports collective at VIT Vellore. Quests, workshops, tournaments, and developer chronicles.',
+  keywords: [
+    'TAG Club',
+    'TAG VIT',
+    'Technology and Gaming Club',
+    'VIT Vellore',
+    'Esports VIT',
+    'Game Development',
+    'Hackathons',
+    'Gaming Community',
+  ],
+  authors: [{ name: 'TAG Club VIT' }],
+  creator: 'TAG Club VIT',
+  publisher: 'TAG Club VIT',
+  openGraph: {
+    type: 'website',
+    locale: 'en_US',
+    url: 'https://tagclubvit.github.io/tag_website',
+    siteName: 'TAG Club VIT',
+    title: 'TAG Club | Technology & Gaming Club VIT',
+    description: 'The premier technology, game development, and esports collective at VIT Vellore.',
+  },
+  twitter: {
+    card: 'summary_large_image',
+    title: 'TAG Club | Technology & Gaming Club VIT',
+    description: 'The premier technology, game development, and esports collective at VIT Vellore.',
+  },
+  robots: {
+    index: true,
+    follow: true,
+  },
 };
 
 export default function RootLayout({
@@ -61,16 +89,9 @@ export default function RootLayout({
       <body
         className={`${geistSans.variable} ${geistMono.variable} ${pressStart2P.variable} ${vt323.variable} antialiased`}
       >
-        <ToastProvider>
-          <ScrollProgress />
-          <KonamiCode />
-          <CursorTrail />
-          <AFKDetector />
-          <BackToTop />
-          <CommandPalette />
-          <EasterEggOverlay />
+        <ClientOverlays>
           {children}
-        </ToastProvider>
+        </ClientOverlays>
       </body>
     </html>
   );

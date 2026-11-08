@@ -1,73 +1,99 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef } from 'react';
 
-interface TrailDot {
-  id: number;
+interface Particle {
   x: number;
   y: number;
-  opacity: number;
   size: number;
+  opacity: number;
 }
 
 export default function CursorTrail() {
-  const [dots, setDots] = useState<TrailDot[]>([]);
-  const counterRef = useRef(0);
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
 
   useEffect(() => {
-    // Don't show on touch devices
-    if ('ontouchstart' in window) return;
+    if (typeof window === 'undefined') return;
+    // Don't show on touch devices or if user prefers reduced motion
+    if ('ontouchstart' in window || navigator.maxTouchPoints > 0) return;
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
 
-    let animFrame: number;
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    let animFrame: number | null = null;
+    let particles: Particle[] = [];
+    let isRunning = false;
+
+    const resize = () => {
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+    };
+    resize();
+    window.addEventListener('resize', resize, { passive: true });
+
+    const render = () => {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      for (let i = 0; i < particles.length; i++) {
+        const p = particles[i];
+        p.opacity -= 0.045;
+        p.size *= 0.94;
+
+        if (p.opacity > 0.02) {
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, Math.max(0.5, p.size), 0, Math.PI * 2);
+          ctx.fillStyle = `rgba(255, 244, 0, ${p.opacity * 0.8})`;
+          ctx.shadowColor = 'rgba(255, 244, 0, 0.4)';
+          ctx.shadowBlur = p.size * 2;
+          ctx.fill();
+        }
+      }
+
+      particles = particles.filter(p => p.opacity > 0.02);
+
+      if (particles.length > 0) {
+        animFrame = requestAnimationFrame(render);
+      } else {
+        isRunning = false;
+        animFrame = null;
+      }
+    };
 
     const handleMouseMove = (e: MouseEvent) => {
-      const id = counterRef.current++;
-      const newDot: TrailDot = {
-        id,
+      particles.push({
         x: e.clientX,
         y: e.clientY,
-        opacity: 0.8,
-        size: 6,
-      };
-      setDots(prev => [...prev.slice(-18), newDot]);
+        size: 5.5,
+        opacity: 0.85,
+      });
+
+      if (particles.length > 20) {
+        particles.shift();
+      }
+
+      if (!isRunning) {
+        isRunning = true;
+        animFrame = requestAnimationFrame(render);
+      }
     };
 
-    // Fade out dots
-    const fade = () => {
-      setDots(prev =>
-        prev
-          .map(d => ({ ...d, opacity: d.opacity - 0.05, size: d.size * 0.94 }))
-          .filter(d => d.opacity > 0.01)
-      );
-      animFrame = requestAnimationFrame(fade);
-    };
-
-    window.addEventListener('mousemove', handleMouseMove);
-    animFrame = requestAnimationFrame(fade);
+    window.addEventListener('mousemove', handleMouseMove, { passive: true });
 
     return () => {
       window.removeEventListener('mousemove', handleMouseMove);
-      cancelAnimationFrame(animFrame);
+      window.removeEventListener('resize', resize);
+      if (animFrame) cancelAnimationFrame(animFrame);
     };
   }, []);
 
   return (
-    <div className="fixed inset-0 pointer-events-none z-[9998]">
-      {dots.map((dot, index) => (
-        <div
-          key={dot.id}
-          className="absolute rounded-full bg-yellow-400"
-          style={{
-            left: dot.x,
-            top: dot.y,
-            width: dot.size,
-            height: dot.size,
-            opacity: dot.opacity * (index / dots.length),
-            transform: 'translate(-50%, -50%)',
-            boxShadow: `0 0 ${dot.size * 2}px rgba(255,244,0,0.3)`,
-          }}
-        />
-      ))}
-    </div>
+    <canvas
+      ref={canvasRef}
+      className="fixed inset-0 pointer-events-none z-[9998]"
+      aria-hidden="true"
+    />
   );
 }
