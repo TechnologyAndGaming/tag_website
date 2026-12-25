@@ -531,7 +531,7 @@ export default function Home() {
                 { icon: ['fab', 'discord'] as IconProp, label: 'Discord', href: 'https://discord.com/invite/Y9cpqdvZE4', primary: true },
                 { icon: ['fab', 'instagram'] as IconProp, label: 'Instagram', href: 'https://www.instagram.com/tagclub.vit' },
                 { icon: ['fab', 'linkedin'] as IconProp, label: 'LinkedIn', href: 'https://in.linkedin.com/company/tag-club-vit' },
-                { icon: ['fab', 'github'] as IconProp, label: 'GitHub', href: 'https://github.com/tag-club' },
+                { icon: ['fab', 'github'] as IconProp, label: 'GitHub', href: 'https://github.com/TechnologyAndGaming' },
               ].map((social) => (
                 <a
                   key={social.label}
