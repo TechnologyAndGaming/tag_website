@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { Clip } from '../data/clips';
-import { playBlip, playPowerUp } from './SoundEffects';
+import { playBlip, playPowerUp, playSelect } from './SoundEffects';
 import { useToast } from './Toast';
 import {
   YOUTUBE_CONFIG,
@@ -20,6 +20,7 @@ export default function ClipModal({ clip, onClose }: ClipModalProps) {
   const { showToast } = useToast();
 
   useEffect(() => {
+    if (!clip) return;
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         playBlip();
@@ -28,7 +29,7 @@ export default function ClipModal({ clip, onClose }: ClipModalProps) {
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [onClose]);
+  }, [clip, onClose]);
 
   if (!clip) return null;
 
@@ -49,8 +50,10 @@ export default function ClipModal({ clip, onClose }: ClipModalProps) {
       ? getYouTubeWatchUrl({ videoId: clip.youtubeVideoId })
       : window.location.href;
     if (navigator.clipboard) {
-      navigator.clipboard.writeText(shareUrl);
-      showToast('🔗 Link copied to clipboard!', { type: 'success', icon: '📋' });
+      navigator.clipboard
+        .writeText(shareUrl)
+        .then(() => showToast('🔗 Link copied to clipboard!', { type: 'success', icon: '📋' }))
+        .catch(() => showToast('Could not copy link automatically.', { type: 'warning', icon: '⚠️' }));
     }
   };
 
@@ -58,7 +61,7 @@ export default function ClipModal({ clip, onClose }: ClipModalProps) {
     playSelect();
     const url = clip.youtubeVideoId
       ? getYouTubeWatchUrl({ videoId: clip.youtubeVideoId })
-      : YOUTUBE_CONFIG.channelUrl;
+      : getYouTubeWatchUrl({ playlistId: YOUTUBE_CONFIG.clipsPlaylistId });
     window.open(url, '_blank', 'noopener,noreferrer');
   };
 
@@ -67,6 +70,7 @@ export default function ClipModal({ clip, onClose }: ClipModalProps) {
     : null;
 
   const isPlaceholder = clip.isPlaceholder || !clip.youtubeVideoId;
+  const playlistWatchUrl = getYouTubeWatchUrl({ playlistId: YOUTUBE_CONFIG.clipsPlaylistId });
 
   return (
     <div
@@ -128,17 +132,17 @@ export default function ClipModal({ clip, onClose }: ClipModalProps) {
               <div>
                 <div className="text-sm font-bold text-yellow-400 mb-1">REPLAY CLIP QUEUED</div>
                 <p className="text-xs text-zinc-400 max-w-xs mx-auto leading-relaxed">
-                  This clip slot is configured. Watch other highlights or visit the official TAG YouTube channel.
+                  This clip slot is queued. Check the official TAG YouTube playlist for newly uploaded highlights.
                 </p>
               </div>
               <a
-                href={YOUTUBE_CONFIG.channelUrl}
+                href={playlistWatchUrl}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="inline-flex items-center gap-2 px-4 py-2 bg-red-600 hover:bg-red-500 text-white font-bold text-xs rounded-xl transition-all"
               >
                 <span>▶</span>
-                Visit TAG Club YouTube
+                Open Clips Playlist
               </a>
             </div>
           )}
@@ -160,9 +164,12 @@ export default function ClipModal({ clip, onClose }: ClipModalProps) {
                     🏆 {clip.tournamentName}
                   </span>
                 )}
-                <span className="text-xs text-zinc-500 font-mono">
-                  ⏱️ {clip.duration} • {clip.views} views
-                </span>
+                {(clip.duration && clip.duration !== 'TBA') || (clip.views && clip.views !== 'TBA') ? (
+                  <span className="text-xs text-zinc-500 font-mono">
+                    {clip.duration && clip.duration !== 'TBA' && clip.duration !== 'YT' ? `⏱️ ${clip.duration}` : clip.date}
+                    {clip.views && clip.views !== 'TBA' ? ` • ${clip.views} views` : ''}
+                  </span>
+                ) : null}
               </div>
               <h2 className="text-base sm:text-xl font-bold text-white">{clip.title}</h2>
             </div>
@@ -171,9 +178,9 @@ export default function ClipModal({ clip, onClose }: ClipModalProps) {
             <div className="flex items-center gap-2 self-stretch sm:self-auto justify-end flex-wrap">
               <button
                 onClick={handleLike}
-                disabled={clip.isPlaceholder && !clip.youtubeVideoId}
+                disabled={isPlaceholder}
                 className={`flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold border transition-all min-h-[40px] ${
-                  clip.isPlaceholder && !clip.youtubeVideoId
+                  isPlaceholder
                     ? 'border-white/[0.08] bg-zinc-900/50 text-zinc-600 cursor-not-allowed'
                     : hasLiked
                     ? 'border-red-500 bg-red-500/20 text-red-400'
@@ -196,10 +203,10 @@ export default function ClipModal({ clip, onClose }: ClipModalProps) {
               <button
                 onClick={handleOpenYouTube}
                 className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold border border-red-800/60 bg-red-950/30 text-red-400 hover:border-red-500 hover:bg-red-500/20 transition-all min-h-[40px]"
-                title={clip.youtubeVideoId ? 'Watch on YouTube' : 'Visit TAG Club YouTube Channel'}
+                title={clip.youtubeVideoId ? 'Watch on YouTube' : 'Open TAG Club Clips Playlist'}
               >
                 <span>▶</span>
-                <span>{clip.youtubeVideoId ? 'YouTube' : 'Channel'}</span>
+                <span>{clip.youtubeVideoId ? 'YouTube' : 'Playlist'}</span>
               </button>
             </div>
           </div>
@@ -248,23 +255,4 @@ export default function ClipModal({ clip, onClose }: ClipModalProps) {
       `}</style>
     </div>
   );
-}
-
-function playSelect() {
-  try {
-    const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
-    if (!AudioCtx) return;
-    const ctx = new AudioCtx();
-    const osc = ctx.createOscillator();
-    const gain = ctx.createGain();
-    osc.connect(gain);
-    gain.connect(ctx.destination);
-    osc.frequency.value = 660;
-    gain.gain.setValueAtTime(0.07, ctx.currentTime);
-    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.15);
-    osc.start(ctx.currentTime);
-    osc.stop(ctx.currentTime + 0.15);
-  } catch {
-    // audio not available
-  }
 }

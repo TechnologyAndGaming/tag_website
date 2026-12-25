@@ -29,9 +29,6 @@ export default function Loading() {
       setFrame(prev => (prev + 1) % 4);
     }, 200);
 
-    // Generate deterministic random player ID (client only)
-    // Player ID initialized via state
-
     return () => {
       clearInterval(progressInterval);
       clearInterval(frameInterval);
@@ -204,10 +201,10 @@ export default function Loading() {
           </div>
 
           {/* Action Buttons */}
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div className="flex justify-center">
             <Link 
               href="/"
-              className="group relative overflow-hidden bg-gray-900 border-2 border-gray-800 hover:border-yellow-400 rounded-lg p-4 transition-all duration-300 hover:scale-105"
+              className="group relative overflow-hidden bg-gray-900 border-2 border-gray-800 hover:border-yellow-400 rounded-lg px-8 py-4 transition-all duration-300 hover:scale-105"
             >
               <div className="absolute inset-0 bg-gradient-to-r from-yellow-400/0 via-yellow-400/10 to-yellow-400/0 -translate-x-full group-hover:translate-x-full transition-transform duration-700"></div>
               <div className="relative flex items-center justify-center gap-3">

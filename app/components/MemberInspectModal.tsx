@@ -107,6 +107,7 @@ export default function MemberInspectModal({
   onClose,
 }: MemberInspectModalProps) {
   useEffect(() => {
+    if (!member) return;
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         playBlip();
@@ -115,7 +116,7 @@ export default function MemberInspectModal({
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [onClose]);
+  }, [member, onClose]);
 
   if (!member) return null;
 
@@ -123,26 +124,17 @@ export default function MemberInspectModal({
     tech: {
       text: 'text-cyan-400',
       border: 'border-cyan-400/50',
-      bg: 'bg-cyan-500/10',
       badge: 'bg-cyan-500/15 text-cyan-300 border-cyan-500/30',
-      bar: 'from-cyan-500 to-cyan-300',
-      glow: 'rgba(0, 240, 255, 0.2)',
     },
     gaming: {
       text: 'text-emerald-400',
       border: 'border-emerald-400/50',
-      bg: 'bg-emerald-500/10',
       badge: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30',
-      bar: 'from-emerald-500 to-emerald-300',
-      glow: 'rgba(52, 211, 153, 0.2)',
     },
     management: {
       text: 'text-yellow-400',
       border: 'border-yellow-400/50',
-      bg: 'bg-yellow-400/10',
       badge: 'bg-yellow-400/15 text-yellow-300 border-yellow-400/30',
-      bar: 'from-yellow-400 to-yellow-600',
-      glow: 'rgba(255, 244, 0, 0.2)',
     },
   }[member.class];
 

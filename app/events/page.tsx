@@ -123,7 +123,7 @@ function EventCard({ event }: { event: Event }) {
   const handleGoogleCal = (e: React.MouseEvent) => {
     e.stopPropagation();
     playSelect();
-    window.open(getGoogleCalendarUrl(event), '_blank');
+    window.open(getGoogleCalendarUrl(event), '_blank', 'noopener,noreferrer');
     showToast(`📅 Opening Google Calendar for "${event.title}"`, { type: 'info', icon: '📅' });
     setShowCalMenu(false);
   };
@@ -151,7 +151,10 @@ function EventCard({ event }: { event: Event }) {
         setIsHovered(true);
         playBlip();
       }}
-      onMouseLeave={() => setIsHovered(false)}
+      onMouseLeave={() => {
+        setIsHovered(false);
+        setShowCalMenu(false);
+      }}
       onClick={handleClick}
       role="button"
       tabIndex={0}
@@ -491,8 +494,8 @@ export default function EventsPage() {
                   <span
                     className={`text-[11px] px-1.5 py-0.5 rounded-full font-mono ${
                       activeTab === tab.key
-                        ? 'bg-yellow-400/20 text-yellow-400'
-                        : 'bg-zinc-800 text-zinc-500'
+                        ? 'bg-black text-yellow-400'
+                        : 'bg-zinc-800 text-zinc-400'
                     }`}
                   >
                     {count}

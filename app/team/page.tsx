@@ -16,29 +16,23 @@ function getClassStyle(cls: BoardMember['class']) {
       return {
         border: 'border-cyan-500/30 hover:border-cyan-400/60',
         badge: 'bg-cyan-500/15 text-cyan-300 border-cyan-500/30',
-        glow: 'shadow-[0_8px_30px_rgba(0,240,255,0.12)]',
         bar: 'from-cyan-500 to-cyan-300',
         icon: '⚡',
-        label: 'TECH FORGE',
       };
     case 'gaming':
       return {
         border: 'border-emerald-500/30 hover:border-emerald-400/60',
         badge: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30',
-        glow: 'shadow-[0_8px_30px_rgba(52,211,153,0.12)]',
         bar: 'from-emerald-500 to-emerald-300',
         icon: '🎮',
-        label: 'GAMING WARRIOR',
       };
     case 'management':
     default:
       return {
         border: 'border-yellow-400/30 hover:border-yellow-400/60',
         badge: 'bg-yellow-400/15 text-yellow-300 border-yellow-400/30',
-        glow: 'shadow-[0_8px_30px_rgba(255,244,0,0.12)]',
         bar: 'from-yellow-400 to-yellow-600',
         icon: '👑',
-        label: 'GUILD MASTER',
       };
   }
 }
@@ -151,6 +145,24 @@ export default function TeamPage() {
 
   useEffect(() => {
     recordPageVisit('team');
+    const params = new URLSearchParams(window.location.search);
+    const seasonParam = params.get('season');
+    const memberParam = params.get('member');
+    if (seasonParam) {
+      const targetSeason = seasons.find((s) => s.year === seasonParam);
+      if (targetSeason) {
+        const timer = setTimeout(() => {
+          setSelectedSeasonId(targetSeason.id);
+          if (memberParam) {
+            const targetMember = targetSeason.members.find(
+              (m) => m.name.toLowerCase() === memberParam.toLowerCase()
+            );
+            if (targetMember) setInspectedMember(targetMember);
+          }
+        }, 0);
+        return () => clearTimeout(timer);
+      }
+    }
   }, []);
 
   const filteredSeasons = useMemo(() => {
@@ -245,7 +257,7 @@ export default function TeamPage() {
                 type="text"
                 value={seasonSearch}
                 onChange={(e) => setSeasonSearch(e.target.value)}
-                placeholder="Search season e.g. '2026', '2022'..."
+                placeholder="Search season e.g. '2027', '2022'..."
                 className="w-full bg-zinc-900/60 border border-white/10 rounded-lg px-3 py-2 text-xs text-white placeholder-zinc-500 focus:outline-none focus:border-yellow-400 transition-colors"
               />
               {seasonSearch && (
@@ -372,7 +384,7 @@ export default function TeamPage() {
                   <div className="hidden sm:flex items-center gap-3 shrink-0">
                     <div className="text-right">
                       <div className="text-2xl sm:text-3xl font-bold text-yellow-400 font-mono">
-                        {activeSeason.label}
+                        {activeSeason.year}
                       </div>
                       <div className="text-[11px] text-zinc-500 font-mono">
                         {activeSeason.members.length} OFFICERS

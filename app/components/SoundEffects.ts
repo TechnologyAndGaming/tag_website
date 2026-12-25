@@ -30,6 +30,7 @@ export function setSoundEnabled(enabled: boolean): void {
   soundEnabled = enabled;
   if (typeof window !== 'undefined') {
     localStorage.setItem('tag_sfx_enabled', String(enabled));
+    window.dispatchEvent(new CustomEvent('tag:sfx-toggle', { detail: { enabled } }));
   }
 }
 

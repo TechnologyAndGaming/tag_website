@@ -2,7 +2,7 @@
 
 import { useState, useRef, useEffect } from 'react';
 import { useToast } from './Toast';
-import { triggerEasterEgg, recordInteraction } from './EasterEggs';
+import { triggerEasterEgg } from './EasterEggs';
 import { openCommandPalette } from './CommandPalette';
 import { playBlip, playSelect, playPowerUp } from './SoundEffects';
 
@@ -39,10 +39,20 @@ export default function SecretTerminal({ isOpen, onClose }: SecretTerminalProps)
   const { showToast } = useToast();
 
   useEffect(() => {
-    if (isOpen) {
-      setTimeout(() => inputRef.current?.focus(), 100);
-    }
-  }, [isOpen]);
+    if (!isOpen) return;
+    const focusTimer = setTimeout(() => inputRef.current?.focus(), 100);
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        playBlip();
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => {
+      clearTimeout(focusTimer);
+      window.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [isOpen, onClose]);
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -72,7 +82,6 @@ export default function SecretTerminal({ isOpen, onClose }: SecretTerminalProps)
             type: 'success',
           });
           showToast('🐉 BOSS DEFEATED! [SEGFAULT DRAGON SLAIN] +5,000 XP', { type: 'xp', icon: '🐉' });
-          recordInteraction('pity');
           setLogs(nextLogs);
           setInput('');
           return;
@@ -119,7 +128,6 @@ export default function SecretTerminal({ isOpen, onClose }: SecretTerminalProps)
             type: 'success',
           });
           showToast('🐉 BOSS DEFEATED! [SEGFAULT DRAGON SLAIN] +5,000 XP', { type: 'xp', icon: '🐉' });
-          recordInteraction('pity');
           setLogs(nextLogs);
           setInput('');
           return;
@@ -286,7 +294,7 @@ COMBAT COMMANDS:
         });
         showToast('🚀 Teleporting to Guild Discord...', { type: 'success', icon: '🎮' });
         setTimeout(() => {
-          window.open('https://discord.com/invite/Y9cpqdvZE4', '_blank');
+          window.open('https://discord.com/invite/Y9cpqdvZE4', '_blank', 'noopener,noreferrer');
         }, 1200);
         break;
 
@@ -302,7 +310,7 @@ COMBAT COMMANDS:
       case 'status':
         nextLogs.push({
           id: Date.now() + 1,
-          text: 'CLUSTER: VIT-01 | HEALTH: 100% | PLAYERS: 842 ONLINE | SEASON: 14 ACTIVE',
+          text: `CLUSTER: VIT-01 | HEALTH: 100% | GUILD MEMBERS: 150+ | SEASON ${new Date().getFullYear()} ACTIVE`,
           type: 'output',
         });
         break;
@@ -342,8 +350,17 @@ COMBAT COMMANDS:
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-[9995] flex items-center justify-center p-4 bg-black/85 backdrop-blur-xl">
-      <div className="w-full max-w-2xl bg-[#0c0c12] border-2 border-yellow-400 rounded-2xl overflow-hidden shadow-[6px_6px_0px_0px_#fff400] font-mono text-sm">
+    <div
+      className="fixed inset-0 z-[9995] flex items-center justify-center p-4 bg-black/85 backdrop-blur-xl"
+      onClick={() => {
+        playBlip();
+        onClose();
+      }}
+    >
+      <div
+        className="w-full max-w-2xl bg-[#0c0c12] border-2 border-yellow-400 rounded-2xl overflow-hidden shadow-[6px_6px_0px_0px_#fff400] font-mono text-sm"
+        onClick={(e) => e.stopPropagation()}
+      >
         {/* Terminal Header */}
         <div className="flex items-center justify-between px-3 sm:px-4 py-2.5 bg-zinc-900/80 border-b border-white/[0.08]">
           <div className="flex items-center gap-2">

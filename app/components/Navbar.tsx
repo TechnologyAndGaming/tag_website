@@ -3,6 +3,7 @@
 import { useState, useEffect, useRef } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
+import { usePathname } from 'next/navigation';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { library } from '@fortawesome/fontawesome-svg-core';
 import { faCoffee } from '@fortawesome/free-solid-svg-icons';
@@ -10,7 +11,7 @@ import { faGithub, faLinkedin, faDiscord, faInstagram } from '@fortawesome/free-
 import { useToast } from './Toast';
 import { playBlip, playSelect, isSoundEnabled, setSoundEnabled } from './SoundEffects';
 import { getAssetPath } from '../utils/asset';
-import { openCommandPalette } from './CommandPalette';
+import { openCommandPalette, openSecretTerminal } from './CommandPalette';
 import { recordInteraction } from './EasterEggs';
 import { isCrtEnabled, setCrtEnabled } from './PageBackground';
 
@@ -44,8 +45,27 @@ export default function Navbar({
     return () => clearTimeout(timer);
   }, []);
   const clickTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+  const pathname = usePathname();
 
   const { showToast } = useToast();
+
+  // Keep Navbar toggles in sync if toggled from CommandPalette
+  useEffect(() => {
+    const handleSfx = (e: Event) => {
+      const custom = e as CustomEvent<{ enabled: boolean }>;
+      setSfxOn(custom.detail?.enabled ?? isSoundEnabled());
+    };
+    const handleCrt = (e: Event) => {
+      const custom = e as CustomEvent<{ enabled: boolean }>;
+      setCrtOn(custom.detail?.enabled ?? isCrtEnabled());
+    };
+    window.addEventListener('tag:sfx-toggle', handleSfx);
+    window.addEventListener('tag:crt-toggle', handleCrt);
+    return () => {
+      window.removeEventListener('tag:sfx-toggle', handleSfx);
+      window.removeEventListener('tag:crt-toggle', handleCrt);
+    };
+  }, []);
 
   useEffect(() => {
     const handleScroll = () => {
@@ -156,16 +176,25 @@ export default function Navbar({
             {/* Desktop Navigation Links */}
             <div className="hidden lg:flex items-center gap-6">
               <div className="flex items-center gap-1 bg-zinc-900/40 p-1 rounded-full border border-white/[0.06]">
-                {navLinks.map((link) => (
-                  <Link
-                    key={link.name}
-                    href={link.href}
-                    onClick={() => playSelect()}
-                    className="text-zinc-300 hover:text-white hover:bg-white/[0.06] transition-all px-4 py-1.5 rounded-full text-xs font-semibold tracking-wide"
-                  >
-                    {link.name}
-                  </Link>
-                ))}
+                {navLinks.map((link) => {
+                  const isActive =
+                    link.href !== '/#about' &&
+                    (pathname === link.href || pathname === `${link.href}/`);
+                  return (
+                    <Link
+                      key={link.name}
+                      href={link.href}
+                      onClick={() => playSelect()}
+                      className={`transition-all px-4 py-1.5 rounded-full text-xs font-semibold tracking-wide ${
+                        isActive
+                          ? 'bg-yellow-400 text-black font-extrabold shadow-[2px_2px_0px_0px_#ffffff]'
+                          : 'text-zinc-300 hover:text-white hover:bg-white/[0.06]'
+                      }`}
+                    >
+                      {link.name}
+                    </Link>
+                  );
+                })}
               </div>
 
               {/* Command Palette Button */}
@@ -212,31 +241,33 @@ export default function Navbar({
               </button>
 
               {/* Active Player HUD Indicator */}
-              <div
+              <button
+                type="button"
                 onClick={() => {
                   playBlip();
                   if (onOpenTerminal) onOpenTerminal();
-                  else showToast('⚡ Telemetry: Server Node VIT-01 • All Systems Nominal', { type: 'info', icon: '📡' });
+                  else openSecretTerminal();
                 }}
                 className="flex items-center gap-2 px-3 py-1.5 bg-zinc-900/60 border border-white/[0.08] rounded-lg cursor-pointer hover:border-cyan-400/50 transition-all hover:shadow-[0_0_15px_rgba(0,240,255,0.15)] group"
-                title="Click for Guild Telemetry / Secret Terminal"
+                title="Click for Secret Guild Terminal (~)"
               >
                 <div className="w-2 h-2 bg-emerald-400 rounded-full animate-pulse shadow-[0_0_8px_#34d399]" />
                 <span className="text-xs text-zinc-300 font-terminal group-hover:text-cyan-400 transition-colors tracking-widest">LVL.42</span>
                 <span className="text-xs text-yellow-400 font-mono">{characterFrames[frame]}</span>
-              </div>
+              </button>
             </div>
 
             <div className="flex items-center gap-2 sm:gap-3">
               {/* Desktop CTA Button */}
-              <a href="https://discord.com/invite/Y9cpqdvZE4" target="_blank" rel="noopener noreferrer">
-                <button
-                  onClick={() => playSelect()}
-                  className="hidden sm:inline-flex items-center gap-2 px-4 py-2 bg-yellow-400 text-black font-extrabold text-xs tracking-wider border-2 border-black rounded-lg shadow-[3px_3px_0px_0px_#ffffff] hover:shadow-[4px_4px_0px_0px_#ffffff] hover:-translate-x-0.5 hover:-translate-y-0.5 active:translate-x-0.5 active:translate-y-0.5 transition-all"
-                >
-                  <FontAwesomeIcon icon={['fab', 'discord']} className="text-sm" />
-                  <span>JOIN DISCORD</span>
-                </button>
+              <a
+                href="https://discord.com/invite/Y9cpqdvZE4"
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={() => playSelect()}
+                className="hidden sm:inline-flex items-center gap-2 px-4 py-2 bg-yellow-400 text-black font-extrabold text-xs tracking-wider border-2 border-black rounded-lg shadow-[3px_3px_0px_0px_#ffffff] hover:shadow-[4px_4px_0px_0px_#ffffff] hover:-translate-x-0.5 hover:-translate-y-0.5 active:translate-x-0.5 active:translate-y-0.5 transition-all"
+              >
+                <FontAwesomeIcon icon={['fab', 'discord']} className="text-sm" />
+                <span>JOIN DISCORD</span>
               </a>
 
               {/* Mobile Search / Palette Toggle */}
@@ -251,6 +282,7 @@ export default function Navbar({
 
               {/* Mobile SFX Toggle */}
               <button
+                suppressHydrationWarning
                 onClick={toggleSound}
                 className="lg:hidden w-11 h-11 flex items-center justify-center rounded-lg bg-zinc-900/80 border border-white/[0.08] text-sm hover:border-yellow-400/50 transition-colors"
                 title="Toggle SFX"
@@ -261,6 +293,7 @@ export default function Navbar({
 
               {/* Mobile CRT Toggle */}
               <button
+                suppressHydrationWarning
                 onClick={toggleCrt}
                 className="lg:hidden w-11 h-11 flex items-center justify-center rounded-lg bg-zinc-900/80 border border-white/[0.08] text-sm hover:border-cyan-400/50 transition-colors"
                 title="Toggle CRT Mode"
@@ -329,14 +362,15 @@ export default function Navbar({
               </button>
 
               <div className="pt-2">
-                <a href="https://discord.com/invite/Y9cpqdvZE4" target="_blank" rel="noopener noreferrer">
-                  <button
-                    onClick={() => playSelect()}
-                    className="w-full flex items-center justify-center gap-2 px-6 py-3 bg-yellow-400 text-black font-bold text-sm rounded-lg hover:bg-yellow-300 transition-colors min-h-[44px] shadow-[0_0_15px_rgba(255,244,0,0.25)]"
-                  >
-                    <FontAwesomeIcon icon={['fab', 'discord']} />
-                    JOIN DISCORD
-                  </button>
+                <a
+                  href="https://discord.com/invite/Y9cpqdvZE4"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={() => playSelect()}
+                  className="w-full flex items-center justify-center gap-2 px-6 py-3 bg-yellow-400 text-black font-bold text-sm rounded-lg hover:bg-yellow-300 transition-colors min-h-[44px] shadow-[0_0_15px_rgba(255,244,0,0.25)]"
+                >
+                  <FontAwesomeIcon icon={['fab', 'discord']} />
+                  JOIN DISCORD
                 </a>
               </div>
             </div>

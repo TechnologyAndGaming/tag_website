@@ -11,8 +11,8 @@ import { faGithub, faLinkedin, faDiscord, faInstagram } from '@fortawesome/free-
 import Navbar from './components/Navbar';
 import Footer from './components/Footer';
 import PageBackground from './components/PageBackground';
-import SecretTerminal from './components/SecretTerminal';
 import ProTipTicker from './components/ProTipTicker';
+import { openSecretTerminal } from './components/CommandPalette';
 import { playBlip, playSelect, playPowerUp } from './components/SoundEffects';
 import { recordPageVisit, recordInteraction } from './components/EasterEggs';
 import { events as allEvents } from './data/events';
@@ -110,7 +110,7 @@ function EventCard({ title, date, description, category, link, xpReward, difficu
             onClick={(e) => {
               e.stopPropagation();
               playSelect();
-              window.open(getGoogleCalendarUrl({ title, description, fullDate: date, link }), '_blank');
+              window.open(getGoogleCalendarUrl({ title, description, fullDate: date, link }), '_blank', 'noopener,noreferrer');
             }}
             className="text-zinc-500 hover:text-cyan-400 transition-colors flex items-center gap-1 text-[11px]"
             title="Add to Google Calendar"
@@ -207,24 +207,9 @@ function PillarCard({ title, description, icon, accent, tags }: PillarCardProps)
 
 export default function Home() {
   const [selectedClass, setSelectedClass] = useState<'tech' | 'gaming'>('tech');
-  const [terminalOpen, setTerminalOpen] = useState(false);
 
   useEffect(() => {
     recordPageVisit('home');
-  }, []);
-
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === '`' || e.key === '~') {
-        const activeTag = (document.activeElement as HTMLElement)?.tagName;
-        if (activeTag !== 'INPUT' && activeTag !== 'TEXTAREA') {
-          e.preventDefault();
-          setTerminalOpen(prev => !prev);
-        }
-      }
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
   }, []);
 
   const pillars = [
@@ -259,7 +244,7 @@ export default function Home() {
 
       <Navbar
         logoAlt="TAG Club VIT Vellore"
-        onOpenTerminal={() => setTerminalOpen(true)}
+        onOpenTerminal={() => openSecretTerminal()}
       />
 
       {/* Hero Section - Neo-Brutalist Retro Arcade */}
@@ -352,25 +337,20 @@ export default function Home() {
                   href="https://discord.com/invite/Y9cpqdvZE4"
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="flex-1 sm:flex-none"
+                  onClick={() => playSelect()}
+                  className="flex-1 sm:flex-none w-full sm:w-auto inline-flex items-center justify-center gap-2.5 px-6 py-3.5 bg-yellow-400 hover:bg-yellow-300 text-black font-black text-sm rounded-xl border-2 border-black shadow-[4px_4px_0px_0px_#ffffff] hover:shadow-[5px_5px_0px_0px_#ffffff] hover:-translate-x-0.5 hover:-translate-y-0.5 active:translate-x-1 active:translate-y-1 active:shadow-none transition-all"
                 >
-                  <button
-                    onClick={() => playSelect()}
-                    className="w-full sm:w-auto inline-flex items-center justify-center gap-2.5 px-6 py-3.5 bg-yellow-400 hover:bg-yellow-300 text-black font-black text-sm rounded-xl border-2 border-black shadow-[4px_4px_0px_0px_#ffffff] hover:shadow-[5px_5px_0px_0px_#ffffff] hover:-translate-x-0.5 hover:-translate-y-0.5 active:translate-x-1 active:translate-y-1 active:shadow-none transition-all"
-                  >
-                    <FontAwesomeIcon icon={['fab', 'discord']} className="text-base" />
-                    <span>ENTER DISCORD GUILD</span>
-                  </button>
+                  <FontAwesomeIcon icon={['fab', 'discord']} className="text-base" />
+                  <span>ENTER DISCORD GUILD</span>
                 </a>
 
-                <Link href="/events" className="flex-1 sm:flex-none">
-                  <button
-                    onClick={() => playBlip()}
-                    className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3.5 bg-zinc-900 hover:bg-zinc-800 text-white font-extrabold text-sm rounded-xl border-2 border-zinc-700 hover:border-yellow-400 hover:text-yellow-400 shadow-[3px_3px_0px_0px_rgba(255,255,255,0.15)] hover:shadow-[4px_4px_0px_0px_#fff400] transition-all"
-                  >
-                    <span>QUEST BOARD</span>
-                    <span className="text-zinc-500">→</span>
-                  </button>
+                <Link
+                  href="/events"
+                  onClick={() => playBlip()}
+                  className="flex-1 sm:flex-none w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3.5 bg-zinc-900 hover:bg-zinc-800 text-white font-extrabold text-sm rounded-xl border-2 border-zinc-700 hover:border-yellow-400 hover:text-yellow-400 shadow-[3px_3px_0px_0px_rgba(255,255,255,0.15)] hover:shadow-[4px_4px_0px_0px_#fff400] transition-all"
+                >
+                  <span>QUEST BOARD</span>
+                  <span className="text-zinc-500">→</span>
                 </Link>
               </div>
             </div>
@@ -452,7 +432,7 @@ export default function Home() {
       </section>
 
       {/* Guild Intel Ticker */}
-      <ProTipTicker onOpenTerminal={() => setTerminalOpen(true)} />
+      <ProTipTicker onOpenTerminal={() => openSecretTerminal()} />
 
       {/* Pillars Section */}
       <section id="about" className="py-14 sm:py-20 px-4 sm:px-6 lg:px-8">
@@ -577,8 +557,6 @@ export default function Home() {
           </div>
         </div>
       </section>
-
-      <SecretTerminal isOpen={terminalOpen} onClose={() => setTerminalOpen(false)} />
 
       <Footer />
     </div>

@@ -37,6 +37,24 @@ export default function KonamiCode() {
     setParticles(newParticles);
   }, []);
 
+  const activate = useCallback(() => {
+    setActivated(true);
+    spawnParticles();
+    playLevelUp();
+    try {
+      const existing: string[] = JSON.parse(localStorage.getItem('tag_unlocked_achievements') || '[]');
+      if (!existing.includes('konami')) {
+        existing.push('konami');
+        localStorage.setItem('tag_unlocked_achievements', JSON.stringify(existing));
+        window.dispatchEvent(new CustomEvent('tag:achievement-unlocked'));
+      }
+    } catch {
+      // Storage unavailable
+    }
+    showToast('⚡ SECRET KONAMI CODE UNLOCKED! +9999 XP', { type: 'xp', icon: '🎮' });
+    setTimeout(() => setActivated(false), 3600);
+  }, [spawnParticles, showToast]);
+
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       // Don't intercept if user is typing in an input or textarea
@@ -50,17 +68,19 @@ export default function KonamiCode() {
 
       if (sequenceRef.current.join(',').toLowerCase() === KONAMI_CODE.join(',').toLowerCase()) {
         sequenceRef.current = [];
-        setActivated(true);
-        spawnParticles();
-        playLevelUp();
-        showToast('⚡ SECRET KONAMI CODE UNLOCKED! +9999 XP', { type: 'xp', icon: '🎮' });
-        setTimeout(() => setActivated(false), 3600);
+        activate();
       }
     };
 
+    const handleTrigger = () => activate();
+
     window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [spawnParticles, showToast]);
+    window.addEventListener('tag-trigger-konami', handleTrigger);
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown);
+      window.removeEventListener('tag-trigger-konami', handleTrigger);
+    };
+  }, [activate]);
 
   // Animate particles
   useEffect(() => {

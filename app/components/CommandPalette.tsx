@@ -5,8 +5,9 @@ import { useRouter } from 'next/navigation';
 import { events } from '../data/events';
 import { seasons } from '../data/team';
 import { CLIPS } from '../data/clips';
-import { YOUTUBE_CONFIG } from '../config/youtube';
+import { YOUTUBE_CONFIG, getYouTubeWatchUrl, isPlaceholderPlaylist } from '../config/youtube';
 import { playBlip, playSelect, playPowerUp, isSoundEnabled, setSoundEnabled } from './SoundEffects';
+import { isCrtEnabled, setCrtEnabled } from './PageBackground';
 import { useToast } from './Toast';
 import { ACHIEVEMENTS, getUnlockedAchievements } from './EasterEggs';
 
@@ -27,13 +28,21 @@ export function openCommandPalette() {
   }
 }
 
+export function openSecretTerminal() {
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent('open-secret-terminal'));
+  }
+}
+
 export default function CommandPalette() {
   const [isOpen, setIsOpen] = useState(false);
   const [query, setQuery] = useState('');
   const [selectedIndex, setSelectedIndex] = useState(0);
   const [showAchievementsModal, setShowAchievementsModal] = useState(false);
+  const [sfxOn, setSfxOn] = useState(false);
+  const [crtOn, setCrtOn] = useState(true);
   const inputRef = useRef<HTMLInputElement>(null);
-  const listRef = useRef<HTMLDivElement>(null);
+  const itemRefs = useRef<(HTMLDivElement | null)[]>([]);
   const router = useRouter();
   const { showToast } = useToast();
 
@@ -41,16 +50,39 @@ export default function CommandPalette() {
     typeof window !== 'undefined' ? getUnlockedAchievements() : []
   );
 
+  // Sync preferences after mount and subscribe to live toggle events
   useEffect(() => {
-    const refresh = () => setUnlockedAchievements(getUnlockedAchievements());
-    window.addEventListener('tag:achievement-unlocked', refresh);
-    return () => window.removeEventListener('tag:achievement-unlocked', refresh);
+    const syncTimer = setTimeout(() => {
+      setSfxOn(isSoundEnabled());
+      setCrtOn(isCrtEnabled());
+    }, 0);
+
+    const refreshAchievements = () => setUnlockedAchievements(getUnlockedAchievements());
+    const handleSfx = (e: Event) => {
+      const custom = e as CustomEvent<{ enabled: boolean }>;
+      setSfxOn(custom.detail?.enabled ?? isSoundEnabled());
+    };
+    const handleCrt = (e: Event) => {
+      const custom = e as CustomEvent<{ enabled: boolean }>;
+      setCrtOn(custom.detail?.enabled ?? isCrtEnabled());
+    };
+
+    window.addEventListener('tag:achievement-unlocked', refreshAchievements);
+    window.addEventListener('tag:sfx-toggle', handleSfx);
+    window.addEventListener('tag:crt-toggle', handleCrt);
+    return () => {
+      clearTimeout(syncTimer);
+      window.removeEventListener('tag:achievement-unlocked', refreshAchievements);
+      window.removeEventListener('tag:sfx-toggle', handleSfx);
+      window.removeEventListener('tag:crt-toggle', handleCrt);
+    };
   }, []);
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
+        setShowAchievementsModal(false);
         setIsOpen((prev) => !prev);
       } else if (e.key === 'Escape') {
         if (showAchievementsModal) {
@@ -62,6 +94,7 @@ export default function CommandPalette() {
     };
 
     const handleOpen = () => {
+      setShowAchievementsModal(false);
       setIsOpen(true);
     };
 
@@ -85,6 +118,12 @@ export default function CommandPalette() {
     }
   }, [isOpen]);
 
+  useEffect(() => {
+    if (isOpen) {
+      itemRefs.current[selectedIndex]?.scrollIntoView({ block: 'nearest' });
+    }
+  }, [isOpen, selectedIndex]);
+
   const officersList = useMemo(() => {
     const list: { name: string; position: string; year: string; class: string }[] = [];
     seasons.forEach((season) => {
@@ -103,6 +142,9 @@ export default function CommandPalette() {
   }, []);
 
   const allCommands = useMemo<CommandItem[]>(() => {
+    const playlistWatchUrl = getYouTubeWatchUrl({ playlistId: YOUTUBE_CONFIG.clipsPlaylistId });
+    const hasRealPlaylist = !isPlaceholderPlaylist();
+
     const items: CommandItem[] = [
       // NAVIGATION
       {
@@ -127,11 +169,13 @@ export default function CommandPalette() {
       {
         id: 'nav-clips',
         title: 'Replay Cinema (Clips)',
-        subtitle: 'Watch clutches, tournament highlights & YouTube plays',
+        subtitle: CLIPS.length > 0
+          ? 'Watch clutches, tournament highlights & YouTube plays'
+          : 'YouTube clips playlist connected — awaiting uploads',
         category: 'Navigation',
         icon: '🎬',
-        keywords: ['clips', 'replays', 'youtube', 'vods', 'highlights', 'videos'],
-        badge: `${CLIPS.length} Clips`,
+        keywords: ['clips', 'replays', 'youtube', 'vods', 'highlights', 'videos', 'playlist'],
+        badge: CLIPS.length > 0 ? `${CLIPS.length} Clips` : 'Playlist',
         action: () => router.push('/clips'),
       },
       {
@@ -152,8 +196,22 @@ export default function CommandPalette() {
         icon: '🎮',
         keywords: ['discord', 'chat', 'server', 'community', 'join'],
         badge: 'External ↗',
-        action: () => window.open('https://discord.com/invite/Y9cpqdvZE4', '_blank'),
+        action: () => window.open('https://discord.com/invite/Y9cpqdvZE4', '_blank', 'noopener,noreferrer'),
       },
+      ...(hasRealPlaylist
+        ? [
+            {
+              id: 'nav-youtube-playlist',
+              title: 'TAG YouTube Clips Playlist',
+              subtitle: `Open official highlights playlist (${YOUTUBE_CONFIG.clipsPlaylistId})`,
+              category: 'Navigation' as const,
+              icon: '🎞️',
+              keywords: ['youtube', 'playlist', 'clips', 'vod', 'highlights'],
+              badge: 'External ↗',
+              action: () => window.open(playlistWatchUrl, '_blank', 'noopener,noreferrer'),
+            },
+          ]
+        : []),
       {
         id: 'nav-youtube-channel',
         title: 'TAG YouTube Channel',
@@ -162,28 +220,38 @@ export default function CommandPalette() {
         icon: '▶',
         keywords: ['youtube', 'channel', 'stream', 'broadcast', 'vod'],
         badge: 'External ↗',
-        action: () => window.open(YOUTUBE_CONFIG.channelUrl, '_blank'),
+        action: () => window.open(YOUTUBE_CONFIG.channelUrl, '_blank', 'noopener,noreferrer'),
       },
 
       // SETTINGS & GUILD
       {
         id: 'guild-achievements',
         title: 'Guild Achievements Logbook',
-        subtitle: `${unlockedAchievements.length} of ${ACHIEVEMENTS.length} secret easter eggs discovered through interactions`,
+        subtitle: `${unlockedAchievements.length} of ${ACHIEVEMENTS.length} secret easter eggs discovered`,
         category: 'Settings & Guild',
         icon: '🏆',
-        keywords: ['achievements', 'secrets', 'easter eggs', 'trophies', 'how did we get here', 'diamonds', '500kg'],
+        keywords: ['achievements', 'secrets', 'easter eggs', 'trophies', 'how did we get here', 'diamonds', '500kg', 'konami'],
         badge: `${unlockedAchievements.length}/${ACHIEVEMENTS.length} Found`,
         action: () => setShowAchievementsModal(true),
       },
       {
+        id: 'guild-terminal',
+        title: 'Open Secret Guild Terminal',
+        subtitle: 'Launch bash shell, cheats, and the Segfault Dragon boss fight (`~`)',
+        category: 'Settings & Guild',
+        icon: '💻',
+        keywords: ['terminal', 'console', 'shell', 'boss', 'dragon', 'battle', 'cheats', 'sudo'],
+        badge: 'KEY: ~',
+        action: () => openSecretTerminal(),
+      },
+      {
         id: 'set-sfx-toggle',
         title: 'Toggle Retro Audio SFX',
-        subtitle: isSoundEnabled() ? 'Currently: ENABLED (Click to Mute)' : 'Currently: MUTED (Click to Enable)',
+        subtitle: sfxOn ? 'Currently: ENABLED (Click to Mute)' : 'Currently: MUTED (Click to Enable)',
         category: 'Settings & Guild',
-        icon: isSoundEnabled() ? '🔊' : '🔇',
+        icon: sfxOn ? '🔊' : '🔇',
         keywords: ['sound', 'audio', 'sfx', 'mute', 'volume'],
-        badge: isSoundEnabled() ? 'ON' : 'OFF',
+        badge: sfxOn ? 'ON' : 'OFF',
         action: () => {
           const next = !isSoundEnabled();
           setSoundEnabled(next);
@@ -195,24 +263,44 @@ export default function CommandPalette() {
         },
       },
       {
+        id: 'set-crt-toggle',
+        title: 'Toggle CRT Scanline Overlay',
+        subtitle: crtOn ? 'Currently: RETRO CRT (Click for Clean)' : 'Currently: FLAT CLEAN (Click for CRT)',
+        category: 'Settings & Guild',
+        icon: '📺',
+        keywords: ['crt', 'scanlines', 'retro', 'theme', 'display', 'filter'],
+        badge: crtOn ? 'CRT' : 'FLAT',
+        action: () => {
+          const next = !isCrtEnabled();
+          setCrtEnabled(next);
+          playBlip();
+          showToast(next ? '📺 Retro CRT Scanlines: ENGAGED' : '🖥️ Modern Display: CLEAN', {
+            type: 'info',
+            icon: next ? '📺' : '🖥️',
+          });
+        },
+      },
+      {
         id: 'set-copy-link',
         title: 'Share Website Link',
-        subtitle: 'Copy URL to clipboard to invite peers to TAG Club',
+        subtitle: 'Copy current page URL to clipboard to invite peers to TAG Club',
         category: 'Settings & Guild',
         icon: '🔗',
         keywords: ['share', 'copy', 'url', 'invite'],
         action: () => {
           playBlip();
           if (navigator.clipboard) {
-            navigator.clipboard.writeText(window.location.origin);
-            showToast('🔗 Website link copied to clipboard!', { type: 'success', icon: '📋' });
+            navigator.clipboard
+              .writeText(window.location.href)
+              .then(() => showToast('🔗 Website link copied to clipboard!', { type: 'success', icon: '📋' }))
+              .catch(() => showToast('Could not copy link automatically.', { type: 'warning', icon: '⚠️' }));
           }
         },
       },
     ];
 
     // Dynamic Quests / Events
-    events.slice(0, 6).forEach((event) => {
+    events.forEach((event) => {
       items.push({
         id: `event-${event.id}`,
         title: event.title,
@@ -222,14 +310,17 @@ export default function CommandPalette() {
         keywords: [event.title, event.category, event.status, event.date],
         badge: event.xpReward ?? 'Quest',
         action: () => {
-          if (event.link) window.open(event.link, '_blank');
-          else router.push('/events');
+          if (event.link && !event.isPlaceholder) {
+            window.open(event.link, '_blank', 'noopener,noreferrer');
+          } else {
+            router.push('/events');
+          }
         },
       });
     });
 
     // Dynamic Clips
-    CLIPS.slice(0, 5).forEach((clip) => {
+    CLIPS.filter((c) => !c.isPlaceholder).forEach((clip) => {
       items.push({
         id: `clip-${clip.id}`,
         title: clip.title,
@@ -237,13 +328,13 @@ export default function CommandPalette() {
         category: 'Clips & Plays',
         icon: '🎬',
         keywords: [clip.title, clip.player, clip.game, ...clip.tags],
-        badge: clip.views,
+        badge: clip.views || clip.date,
         action: () => router.push('/clips'),
       });
     });
 
-    // Dynamic Officers
-    officersList.slice(0, 8).forEach((officer, idx) => {
+    // Dynamic Officers (all seasons searchable)
+    officersList.forEach((officer, idx) => {
       items.push({
         id: `officer-${idx}`,
         title: officer.name,
@@ -252,16 +343,26 @@ export default function CommandPalette() {
         icon: officer.class === 'tech' ? '⚡' : officer.class === 'gaming' ? '🎮' : '👑',
         keywords: [officer.name, officer.position, officer.year],
         badge: officer.class.toUpperCase(),
-        action: () => router.push('/team'),
+        action: () => router.push(`/team?season=${encodeURIComponent(officer.year)}&member=${encodeURIComponent(officer.name)}`),
       });
     });
 
     return items;
-  }, [router, officersList, unlockedAchievements, showToast]);
+  }, [router, officersList, unlockedAchievements, sfxOn, crtOn, showToast]);
 
   const filteredCommands = useMemo(() => {
-    if (!query.trim()) return allCommands;
     const q = query.toLowerCase().trim();
+    if (!q) {
+      // Keep default list concise by capping officers shown before typing
+      let officerCount = 0;
+      return allCommands.filter((cmd) => {
+        if (cmd.category === 'Officers & Dossiers') {
+          officerCount += 1;
+          return officerCount <= 8;
+        }
+        return true;
+      });
+    }
 
     return allCommands.filter((cmd) => {
       if (cmd.title.toLowerCase().includes(q)) return true;
@@ -301,136 +402,140 @@ export default function CommandPalette() {
     }
   };
 
-  if (!isOpen) return null;
+  if (!isOpen && !showAchievementsModal) return null;
 
   return (
-    <div
-      className="fixed inset-0 z-[9998] flex items-start justify-center pt-16 sm:pt-24 px-4 bg-black/85 backdrop-blur-xl"
-      onClick={() => {
-        setIsOpen(false);
-        setShowAchievementsModal(false);
-      }}
-    >
-      <div
-        className="relative w-full max-w-2xl bg-[#0c0c12] border-2 border-yellow-400 rounded-2xl overflow-hidden shadow-[6px_6px_0px_0px_#fff400] flex flex-col max-h-[80vh]"
-        style={{
-          animation: 'paletteIn 0.2s cubic-bezier(0.16, 1, 0.3, 1)',
-        }}
-        onClick={(e) => e.stopPropagation()}
-        onKeyDown={handleKeyDown}
-      >
-        {/* Search Header */}
-        <div className="flex items-center gap-3 px-4 py-3.5 bg-zinc-950 border-b-2 border-zinc-800 shrink-0">
-          <span className="text-yellow-400 text-lg">⚡</span>
-          <input
-            ref={inputRef}
-            type="text"
-            value={query}
-            onChange={(e) => {
-              setQuery(e.target.value);
-              setSelectedIndex(0);
+    <>
+      {isOpen && (
+        <div
+          className="fixed inset-0 z-[9998] flex items-start justify-center pt-16 sm:pt-24 px-4 bg-black/85 backdrop-blur-xl"
+          onClick={() => setIsOpen(false)}
+        >
+          <div
+            className="relative w-full max-w-2xl bg-[#0c0c12] border-2 border-yellow-400 rounded-2xl overflow-hidden shadow-[6px_6px_0px_0px_#fff400] flex flex-col max-h-[80vh]"
+            style={{
+              animation: 'paletteIn 0.2s cubic-bezier(0.16, 1, 0.3, 1)',
             }}
-            placeholder="Type a command, quest, clip, or officer name..."
-            className="flex-1 bg-transparent text-white placeholder-zinc-500 text-sm outline-none font-sans"
-          />
-          {query ? (
-            <button
-              onClick={() => setQuery('')}
-              className="text-zinc-500 hover:text-white text-xs px-2 py-1 font-mono"
-            >
-              ✕
-            </button>
-          ) : (
-            <kbd className="hidden sm:inline-block px-2 py-0.5 text-[11px] font-mono bg-zinc-900 text-zinc-400 border border-zinc-700 rounded">
-              ESC
-            </kbd>
-          )}
-        </div>
-
-        {/* Results List */}
-        <div ref={listRef} className="overflow-y-auto p-2 sm:p-3 space-y-4 flex-1">
-          {filteredCommands.length === 0 ? (
-            <div className="py-12 text-center text-zinc-500 text-xs">
-              <div className="text-3xl mb-2">👾</div>
-              <div>NO GUILD PROTOCOLS MATCH &quot;{query}&quot;</div>
-              <div className="text-zinc-600 text-[11px] font-mono mt-1">
-                Try searching &quot;achievements&quot;, &quot;events&quot;, &quot;clips&quot;, or &quot;discord&quot;
-              </div>
+            onClick={(e) => e.stopPropagation()}
+            onKeyDown={handleKeyDown}
+          >
+            {/* Search Header */}
+            <div className="flex items-center gap-3 px-4 py-3.5 bg-zinc-950 border-b-2 border-zinc-800 shrink-0">
+              <span className="text-yellow-400 text-lg">⚡</span>
+              <input
+                ref={inputRef}
+                type="text"
+                value={query}
+                onChange={(e) => {
+                  setQuery(e.target.value);
+                  setSelectedIndex(0);
+                }}
+                placeholder="Type a command, quest, clip, or officer name..."
+                className="flex-1 bg-transparent text-white placeholder-zinc-500 text-sm outline-none font-sans"
+              />
+              {query ? (
+                <button
+                  onClick={() => setQuery('')}
+                  className="text-zinc-500 hover:text-white text-xs px-2 py-1 font-mono"
+                >
+                  ✕
+                </button>
+              ) : (
+                <kbd className="hidden sm:inline-block px-2 py-0.5 text-[11px] font-mono bg-zinc-900 text-zinc-400 border border-zinc-700 rounded">
+                  ESC
+                </kbd>
+              )}
             </div>
-          ) : (
-            Object.entries(groupedCommands).map(([category, items]) => (
-              <div key={category}>
-                <div className="text-[10px] font-mono font-bold text-yellow-400/90 tracking-widest uppercase px-3 py-1 flex items-center justify-between">
-                  <span>{`// ${category}`}</span>
-                  <span className="text-zinc-600">[{items.length}]</span>
-                </div>
-                <div className="space-y-1.5">
-                  {items.map((item) => {
-                    const currentIndex = filteredCommands.findIndex((c) => c.id === item.id);
-                    const isSelected = currentIndex === selectedIndex;
-                    return (
-                      <div
-                        key={item.id}
-                        onClick={() => {
-                          playPowerUp();
-                          setIsOpen(false);
-                          item.action();
-                        }}
-                        onMouseEnter={() => setSelectedIndex(currentIndex)}
-                        className={`flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-xl cursor-pointer transition-all border ${
-                          isSelected
-                            ? 'bg-yellow-400 text-black border-black font-semibold shadow-[3px_3px_0px_0px_#ffffff] translate-x-1'
-                            : 'bg-zinc-950/60 hover:bg-zinc-900 text-zinc-300 border-zinc-800/80'
-                        }`}
-                      >
-                        <div className="flex items-center gap-3 min-w-0">
-                          <span className="text-base shrink-0">{item.icon}</span>
-                          <div className="truncate">
-                            <div className={`text-xs sm:text-sm font-bold truncate ${isSelected ? 'text-black' : 'text-white'}`}>
-                              {item.title}
-                            </div>
-                            {item.subtitle && (
-                              <div className={`text-[11px] truncate ${isSelected ? 'text-zinc-800' : 'text-zinc-500'}`}>
-                                {item.subtitle}
-                              </div>
-                            )}
-                          </div>
-                        </div>
 
-                        {item.badge && (
-                          <span
-                            className={`shrink-0 text-[10px] font-mono font-bold px-2 py-0.5 rounded border ${
+            {/* Results List */}
+            <div className="overflow-y-auto p-2 sm:p-3 space-y-4 flex-1">
+              {filteredCommands.length === 0 ? (
+                <div className="py-12 text-center text-zinc-500 text-xs">
+                  <div className="text-3xl mb-2">👾</div>
+                  <div>NO GUILD PROTOCOLS MATCH &quot;{query}&quot;</div>
+                  <div className="text-zinc-600 text-[11px] font-mono mt-1">
+                    Try searching &quot;achievements&quot;, &quot;terminal&quot;, &quot;events&quot;, &quot;clips&quot;, or &quot;discord&quot;
+                  </div>
+                </div>
+              ) : (
+                Object.entries(groupedCommands).map(([category, items]) => (
+                  <div key={category}>
+                    <div className="text-[10px] font-mono font-bold text-yellow-400/90 tracking-widest uppercase px-3 py-1 flex items-center justify-between">
+                      <span>{`// ${category}`}</span>
+                      <span className="text-zinc-600">[{items.length}]</span>
+                    </div>
+                    <div className="space-y-1.5">
+                      {items.map((item) => {
+                        const currentIndex = filteredCommands.findIndex((c) => c.id === item.id);
+                        const isSelected = currentIndex === selectedIndex;
+                        return (
+                          <div
+                            key={item.id}
+                            ref={(el) => {
+                              itemRefs.current[currentIndex] = el;
+                            }}
+                            onClick={() => {
+                              playPowerUp();
+                              setIsOpen(false);
+                              item.action();
+                            }}
+                            onMouseEnter={() => setSelectedIndex(currentIndex)}
+                            className={`flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-xl cursor-pointer transition-all border ${
                               isSelected
-                                ? 'bg-black text-yellow-400 border-black'
-                                : 'bg-zinc-900 border-zinc-800 text-yellow-400'
+                                ? 'bg-yellow-400 text-black border-black font-semibold shadow-[3px_3px_0px_0px_#ffffff] translate-x-1'
+                                : 'bg-zinc-950/60 hover:bg-zinc-900 text-zinc-300 border-zinc-800/80'
                             }`}
                           >
-                            {item.badge}
-                          </span>
-                        )}
-                      </div>
-                    );
-                  })}
-                </div>
+                            <div className="flex items-center gap-3 min-w-0">
+                              <span className="text-base shrink-0">{item.icon}</span>
+                              <div className="truncate">
+                                <div className={`text-xs sm:text-sm font-bold truncate ${isSelected ? 'text-black' : 'text-white'}`}>
+                                  {item.title}
+                                </div>
+                                {item.subtitle && (
+                                  <div className={`text-[11px] truncate ${isSelected ? 'text-zinc-800' : 'text-zinc-500'}`}>
+                                    {item.subtitle}
+                                  </div>
+                                )}
+                              </div>
+                            </div>
+
+                            {item.badge && (
+                              <span
+                                className={`shrink-0 text-[10px] font-mono font-bold px-2 py-0.5 rounded border ${
+                                  isSelected
+                                    ? 'bg-black text-yellow-400 border-black'
+                                    : 'bg-zinc-900 border-zinc-800 text-yellow-400'
+                                }`}
+                              >
+                                {item.badge}
+                              </span>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                ))
+              )}
+            </div>
+
+            {/* Footer Shortcut Legend */}
+            <div className="px-4 py-2.5 bg-zinc-950 border-t-2 border-zinc-800 flex items-center justify-between text-[11px] text-zinc-500 font-mono shrink-0">
+              <div className="flex items-center gap-3">
+                <span>↑↓ Navigate</span>
+                <span>↵ Select</span>
+                <span>ESC Close</span>
               </div>
-            ))
-          )}
-        </div>
-
-        {/* Footer Shortcut Legend */}
-        <div className="px-4 py-2.5 bg-zinc-950 border-t-2 border-zinc-800 flex items-center justify-between text-[11px] text-zinc-500 font-mono shrink-0">
-          <div className="flex items-center gap-3">
-            <span>↑↓ Navigate</span>
-            <span>↵ Select</span>
-            <span>ESC Close</span>
+              <span className="text-yellow-400/90 font-bold hidden sm:inline">
+                COMMAND PALETTE // v4.2
+              </span>
+            </div>
           </div>
-          <span className="text-yellow-400/90 font-bold hidden sm:inline">
-            COMMAND PALETTE // v4.2
-          </span>
         </div>
-      </div>
+      )}
 
-      {/* Secret Achievements Tracker Modal */}
+      {/* Secret Achievements Tracker Modal (rendered independently of isOpen!) */}
       {showAchievementsModal && (
         <div
           className="fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-black/85 backdrop-blur-xl"
@@ -438,6 +543,9 @@ export default function CommandPalette() {
         >
           <div
             className="relative w-full max-w-xl bg-[#0c0c12] border-2 border-yellow-400 rounded-2xl p-6 shadow-[6px_6px_0px_0px_#fff400] max-h-[85vh] overflow-y-auto"
+            style={{
+              animation: 'paletteIn 0.2s cubic-bezier(0.16, 1, 0.3, 1)',
+            }}
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between pb-3 mb-4 border-b-2 border-zinc-800">
@@ -475,7 +583,7 @@ export default function CommandPalette() {
                     }`}
                   >
                     <div className="flex items-center justify-between mb-1">
-                      <div className="flex items-center gap-2">
+                      <div className="flex items-center gap-2 flex-wrap">
                         <span className="text-lg">{ach.icon}</span>
                         <span className="font-bold text-sm text-white">{ach.title}</span>
                         <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-zinc-900 border border-zinc-700 text-zinc-400">
@@ -483,7 +591,7 @@ export default function CommandPalette() {
                         </span>
                       </div>
                       <span
-                        className={`text-[10px] font-mono font-bold px-2 py-0.5 rounded ${
+                        className={`shrink-0 text-[10px] font-mono font-bold px-2 py-0.5 rounded ${
                           isUnlocked
                             ? 'bg-yellow-400 text-black font-extrabold'
                             : 'bg-zinc-900 text-zinc-500 border border-zinc-800'
@@ -525,6 +633,6 @@ export default function CommandPalette() {
           }
         }
       `}</style>
-    </div>
+    </>
   );
 }

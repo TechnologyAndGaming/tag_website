@@ -88,6 +88,14 @@ export const ACHIEVEMENTS: Achievement[] = [
     hint: 'Mine the secret diamond ore block in the footer.',
     icon: '💎',
   },
+  {
+    id: 'konami',
+    title: 'Up Up Down Down...',
+    game: 'Classic Arcade',
+    description: 'Entered the legendary Konami cheat code for +9,999 XP.',
+    hint: 'Try the classic cheat code: ↑ ↑ ↓ ↓ ← → ← → B A',
+    icon: '🎮',
+  },
 ];
 
 const HELLDIVERS_COMBO = ['ArrowUp', 'ArrowRight', 'ArrowDown', 'ArrowDown', 'ArrowDown'];
@@ -167,6 +175,7 @@ export function getUnlockedAchievements(): string[] {
 export default function EasterEggOverlay() {
   const [activeEgg, setActiveEgg] = useState<EasterEggType | null>(null);
   const keySequenceRef = useRef<string[]>([]);
+  const timeoutRef = useRef<NodeJS.Timeout | null>(null);
   const { showToast } = useToast();
 
   const markAchievementUnlocked = useCallback((id: EasterEggType) => {
@@ -207,13 +216,21 @@ export default function EasterEggOverlay() {
       const type = customEvent.detail?.type;
       if (!type) return;
 
-      setActiveEgg(type);
+      if (timeoutRef.current) clearTimeout(timeoutRef.current);
       markAchievementUnlocked(type);
+
+      if (type === 'konami') {
+        setActiveEgg(null);
+        window.dispatchEvent(new CustomEvent('tag-trigger-konami'));
+        return;
+      }
+
+      setActiveEgg(type);
 
       switch (type) {
         case 'minecraft_how_did_we_get_here':
           playLevelUp();
-          setTimeout(() => {
+          timeoutRef.current = setTimeout(() => {
             setActiveEgg(null);
             showToast('🟣 CHALLENGE COMPLETE: How Did We Get Here? (+10,000 XP)', {
               type: 'xp',
@@ -224,7 +241,7 @@ export default function EasterEggOverlay() {
 
         case 'eldenring':
           playYouDied();
-          setTimeout(() => {
+          timeoutRef.current = setTimeout(() => {
             setActiveEgg(null);
             showToast('🔥 Lost runes retrieved at Site of Grace: VIT Vellore (+5,000 XP)', {
               type: 'xp',
@@ -235,7 +252,7 @@ export default function EasterEggOverlay() {
 
         case 'helldivers':
           playBombDrop();
-          setTimeout(() => {
+          timeoutRef.current = setTimeout(() => {
             setActiveEgg(null);
             showToast('💥 SWEET LIBERTY! 500KG Bomb detonated. (+500 Warbonds)', {
               type: 'success',
@@ -246,7 +263,7 @@ export default function EasterEggOverlay() {
 
         case 'valorant':
           playAceChime();
-          setTimeout(() => {
+          timeoutRef.current = setTimeout(() => {
             setActiveEgg(null);
             showToast('🎯 ACE! "They thought they could outplay the TAG roster."', {
               type: 'success',
@@ -257,7 +274,7 @@ export default function EasterEggOverlay() {
 
         case 'gacha':
           playWishPull();
-          setTimeout(() => {
+          timeoutRef.current = setTimeout(() => {
             setActiveEgg(null);
             showToast('⭐ 5-STAR PULL: TAG President Sivasankaran [SSR Tech Mage] added to party!', {
               type: 'xp',
@@ -268,7 +285,7 @@ export default function EasterEggOverlay() {
 
         case 'sandevistan':
           playSandevistan();
-          setTimeout(() => {
+          timeoutRef.current = setTimeout(() => {
             setActiveEgg(null);
             showToast('⚡ Sandevistan Neural Overheat Cooldown Complete (Neural +25)', {
               type: 'info',
@@ -279,7 +296,7 @@ export default function EasterEggOverlay() {
 
         case 'minecraft':
           playMinecraftDing();
-          setTimeout(() => {
+          timeoutRef.current = setTimeout(() => {
             setActiveEgg(null);
             showToast('💎 Advancement Made! Diamonds! (+2,500 XP)', {
               type: 'xp',
@@ -287,18 +304,14 @@ export default function EasterEggOverlay() {
             });
           }, 3600);
           break;
-
-        case 'konami':
-          playLevelUp();
-          setTimeout(() => {
-            setActiveEgg(null);
-          }, 3000);
-          break;
       }
     };
 
     window.addEventListener('tag-trigger-easter-egg', handleTrigger);
-    return () => window.removeEventListener('tag-trigger-easter-egg', handleTrigger);
+    return () => {
+      if (timeoutRef.current) clearTimeout(timeoutRef.current);
+      window.removeEventListener('tag-trigger-easter-egg', handleTrigger);
+    };
   }, [markAchievementUnlocked, showToast]);
 
   if (!activeEgg) return null;
@@ -349,7 +362,10 @@ export default function EasterEggOverlay() {
           ───────────────────────────────────────────────────────────── */}
       {activeEgg === 'eldenring' && (
         <div className="fixed inset-0 bg-black/90 backdrop-blur-md flex flex-col items-center justify-center select-none">
-          <div className="absolute inset-0 bg-radial-gradient from-transparent via-red-950/40 to-black pointer-events-none" />
+          <div
+            className="absolute inset-0 pointer-events-none"
+            style={{ background: 'radial-gradient(circle, transparent 20%, rgba(69, 10, 10, 0.45) 65%, rgba(0, 0, 0, 0.95) 100%)' }}
+          />
           <div
             className="text-red-700 font-serif tracking-[0.3em] sm:tracking-[0.5em] text-5xl sm:text-7xl md:text-8xl font-black drop-shadow-[0_0_40px_rgba(220,38,38,0.9)]"
             style={{ animation: 'eldenDied 3.2s ease-out forwards' }}
@@ -562,6 +578,12 @@ export default function EasterEggOverlay() {
         @keyframes sandyBar {
           0% { width: 100%; }
           100% { width: 0%; }
+        }
+
+        @keyframes sandyGlitch {
+          0% { transform: translate(0, 0); filter: hue-rotate(0deg); }
+          50% { transform: translate(-2px, 1px); filter: hue-rotate(15deg); }
+          100% { transform: translate(2px, -1px); filter: hue-rotate(-10deg); }
         }
 
         @keyframes mcAdvancement {
